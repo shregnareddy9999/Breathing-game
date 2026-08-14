@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Breathe Bloom</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <!-- =========================
+         HOME SCREEN
+         ========================= -->
+
+    <main id="home-screen" class="screen">
+
+        <!-- Settings button -->
+        <button id="settings-button" class="settings-button" aria-label="Open settings">
+            ⚙️
+        </button>
+
+        <div class="title-section">
+
+            <h1>Breathe Bloom</h1>
+
+            <p>Find your calm, one breath at a time</p>
+
+        </div>
+
+
+        <!-- Decorative bubbles -->
+
+        <div class="bubble bubble-one"></div>
+        <div class="bubble bubble-two"></div>
+        <div class="bubble bubble-three"></div>
+
+
+        <!-- User inputs -->
+
+        <div class="input-card">
+
+            <label for="seconds">
+                Seconds for breathing
+            </label>
+
+            <input
+                type="number"
+                id="seconds"
+                min="1"
+                value="0"
+            >
+
+
+            <label for="rounds">
+                Number of rounds
+            </label>
+
+            <input
+                type="number"
+                id="rounds"
+                min="1"
+                value="0"
+            >
+
+        </div>
+
+
+        <!-- Start button -->
+
+        <button id="start-button">
+            START
+        </button>
+
+    </main>
+
+
+    <!-- =========================
+         SETTINGS PANEL
+         ========================= -->
+
+    <section id="settings-panel" class="settings-panel hidden">
+
+        <div class="settings-card">
+
+            <div class="settings-header">
+
+                <div>
+                    <h2>Settings ⚙️</h2>
+                    <p>Make your breathing experience yours</p>
+                </div>
+
+                <button
+                    id="close-settings-button"
+                    class="close-settings-button"
+                    aria-label="Close settings"
+                >
+                    ×
+                </button>
+
+            </div>
+
+
+            <!-- =========================
+                 SOUND
+                 ========================= -->
+
+            <div class="setting-item">
+
+                <div class="setting-info">
+
+                    <div class="setting-title">
+                        🔊 Sound
+                    </div>
+
+                    <div class="setting-description">
+                        Play calming breathing sounds
+                    </div>
+
+                </div>
+
+                <label class="switch">
+
+                    <input
+                        type="checkbox"
+                        id="sound-toggle"
+                        checked
+                    >
+
+                    <span class="slider"></span>
+
+                </label>
+
+            </div>
+
+
+            <!-- =========================
+                 VOLUME
+                 ========================= -->
+
+            <div class="setting-item volume-setting">
+
+                <div class="setting-info">
+
+                    <div class="setting-title">
+                        🔉 Volume
+                    </div>
+
+                    <div class="setting-description">
+                        Adjust the sound level
+                    </div>
+
+                </div>
+
+                <div class="volume-control">
+
+                    <input
+                        type="range"
+                        id="volume-slider"
+                        min="0"
+                        max="100"
+                        value="50"
+                    >
+
+                    <span id="volume-value">
+                        50%
+                    </span>
+
+                </div>
+
+            </div>
+
+
+            <!-- =========================
+                 PREPARATION TIME
+                 ========================= -->
+
+            <div class="setting-item">
+
+                <div class="setting-info">
+
+                    <div class="setting-title">
+                        ⏱️ Preparation time
+                    </div>
+
+                    <div class="setting-description">
+                        Time before breathing begins
+                    </div>
+
+                </div>
+
+                <select id="preparation-time">
+
+                    <option value="0">0 seconds</option>
+                    <option value="1">1 second</option>
+                    <option value="2">2 seconds</option>
+                    <option value="3"selected>3 seconds</option>
+                    <option value="4">4 seconds</option>
+                    <option value="5">5 seconds</option>
+                    <option value="10">10 seconds</option>
+
+                </select>
+
+            </div>
+
+
+            <!-- =========================
+                 THEME
+                 ========================= -->
+
+            <div class="setting-item">
+
+                <div class="setting-info">
+
+                    <div class="setting-title">
+                        🎨 Theme
+                    </div>
+
+                    <div class="setting-description">
+                        Choose your favorite colors
+                    </div>
+
+                </div>
+
+                <select id="theme-select">
+
+                    <option value="pink" selected>
+                        Pink / Lavender
+                    </option>
+
+                    <option value="ocean">
+                        Ocean
+                    </option>
+
+                    <option value="mint">
+                        Mint
+                    </option>
+
+                </select>
+
+            </div>
+
+
+            <!-- =========================
+                 COUNTDOWN
+                 ========================= -->
+
+            <div class="setting-item countdown-setting">
+
+                <div class="setting-info">
+
+                    <div class="setting-title">
+                        🔢 Countdown
+                    </div>
+
+                    <div class="setting-description">
+                        Choose how the timer starts
+                    </div>
+
+                </div>
+
+                <div class="radio-options">
+
+                    <label class="radio-option">
+
+                        <input
+                            type="radio"
+                            name="countdown-start"
+                            value="one"
+                            checked
+                        >
+
+                        <span>
+                            Start from 1
+                        </span>
+
+                    </label>
+
+
+                    <label class="radio-option">
+
+                        <input
+                            type="radio"
+                            name="countdown-start"
+                            value="last"
+                        >
+
+                        <span>
+                            Start from last
+                        </span>
+
+                    </label>
+
+                </div>
+
+            </div>
+
+
+            <!-- =========================
+                 ANIMATION
+                 ========================= -->
+
+            <div class="setting-item">
+
+                <div class="setting-info">
+
+                    <div class="setting-title">
+                        ✨ Breathing animation
+                    </div>
+
+                    <div class="setting-description">
+                        Animate the breathing circle
+                    </div>
+
+                </div>
+
+                <label class="switch">
+
+                    <input
+                        type="checkbox"
+                        id="animation-toggle"
+                        checked
+                    >
+
+                    <span class="slider"></span>
+
+                </label>
+
+            </div>
+
+
+            <!-- =========================
+                 CLOSE BUTTON
+                 ========================= -->
+
+            <button
+                id="done-settings-button"
+                class="done-settings-button"
+            >
+                DONE 💕
+            </button>
+
+        </div>
+
+    </section>
+
+
+    <!-- =========================
+         BREATHING SCREEN
+         ========================= -->
+
+    <main id="breathing-screen" class="screen hidden">
+
+        <div class="round-info">
+
+            <p>ROUND</p>
+
+            <h2>
+
+                <span id="current-round">1</span>
+
+                /
+
+                <span id="total-rounds">5</span>
+
+            </h2>
+
+        </div>
+
+
+        <!-- Breathing circle -->
+
+        <div class="breathing-area">
+
+            <div id="breathing-circle">
+
+                <div class="circle-content">
+
+                    <p id="breathing-text">
+                        GET READY
+                    </p>
+
+                    <span id="timer">
+                        0
+                    </span>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </main>
+
+
+    <!-- =========================
+         COMPLETION SCREEN
+         ========================= -->
+
+    <main id="complete-screen" class="screen hidden">
+
+        <div class="complete-card">
+
+            <div class="stars">
+                ★ ★ ★
+            </div>
+
+            <h1>WELL DONE!</h1>
+
+            <p>You completed</p>
+
+            <h2>
+
+                <span id="completed-rounds">5</span>
+
+                rounds
+
+            </h2>
+
+            <p class="completion-message">
+                Take a moment to enjoy your calm.
+            </p>
+
+            <button id="restart-button">
+                PLAY AGAIN
+            </button>
+
+        </div>
+
+    </main>
+
+
+    <script src="script.js"></script>
+
+</body>
+
+</html>
