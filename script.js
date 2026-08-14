@@ -1,4 +1,20 @@
 // =========================================================
+// BREATHE BLOOM
+// =========================================================
+// Features:
+// - Breathing timer
+// - Sound ON/OFF
+// - Volume control
+// - Settings
+// - Themes
+// - Countdown direction
+// - Animation ON/OFF
+// - Pause when app goes into background
+// - Resume when app returns
+// =========================================================
+
+
+// =========================================================
 // GET HTML ELEMENTS
 // =========================================================
 
@@ -98,14 +114,14 @@ const countdownOptions =
 
 
 // =========================================================
-// SETTINGS VALUES
+// SETTINGS
 // =========================================================
 
 let settings = {
 
     sound: true,
 
-    volume: 50,
+    volume: 85,
 
     preparationTime: 3,
 
@@ -119,7 +135,16 @@ let settings = {
 
 
 // =========================================================
-// LOAD SAVED SETTINGS
+// AUDIO VARIABLES
+// =========================================================
+
+let audioContext = null;
+
+let masterGain = null;
+
+
+// =========================================================
+// LOAD SETTINGS
 // =========================================================
 
 function loadSettings() {
@@ -134,13 +159,14 @@ function loadSettings() {
 
         try {
 
-            settings =
-                {
-                    ...settings,
-                    ...JSON.parse(savedSettings)
-                };
+            settings = {
+                ...settings,
+                ...JSON.parse(savedSettings)
+            };
 
-        } catch (error) {
+        }
+
+        catch (error) {
 
             console.log(
                 "Could not load saved settings."
@@ -151,7 +177,22 @@ function loadSettings() {
     }
 
 
-    // Apply settings to UI
+    // Safety check for volume
+
+    if (
+        typeof settings.volume !== "number" ||
+        settings.volume < 0 ||
+        settings.volume > 100
+    ) {
+
+        settings.volume = 85;
+
+    }
+
+
+    // =====================================================
+    // UPDATE UI
+    // =====================================================
 
     soundToggle.checked =
         settings.sound;
@@ -210,7 +251,7 @@ function saveSettings() {
 
 
 // =========================================================
-// UPDATE SETTINGS FROM UI
+// UPDATE SETTINGS
 // =========================================================
 
 function updateSettings() {
@@ -260,13 +301,15 @@ function updateSettings() {
     );
 
 
+    updateMasterVolume();
+
     saveSettings();
 
 }
 
 
 // =========================================================
-// THEME SYSTEM
+// THEME
 // =========================================================
 
 function applyTheme(theme) {
@@ -298,7 +341,7 @@ function applyTheme(theme) {
 
 
 // =========================================================
-// SETTINGS PANEL
+// SETTINGS OPEN / CLOSE
 // =========================================================
 
 settingsButton.addEventListener(
@@ -340,12 +383,22 @@ function closeSettings() {
 
 
 // =========================================================
-// SETTINGS EVENT LISTENERS
+// SETTINGS LISTENERS
 // =========================================================
 
 soundToggle.addEventListener(
     "change",
-    updateSettings
+    () => {
+
+        settings.sound =
+            soundToggle.checked;
+
+
+        updateMasterVolume();
+
+        saveSettings();
+
+    }
 );
 
 
@@ -354,10 +407,19 @@ volumeSlider.addEventListener(
     () => {
 
         settings.volume =
-            Number(volumeSlider.value);
+            Number(
+                volumeSlider.value
+            );
+
 
         volumeValue.textContent =
             `${settings.volume}%`;
+
+
+        // IMPORTANT:
+        // Change audio volume immediately.
+
+        updateMasterVolume();
 
         saveSettings();
 
@@ -396,10 +458,37 @@ countdownOptions.forEach(
 
 
 // =========================================================
-// AUDIO SYSTEM
+// CREATE AUDIO SYSTEM
 // =========================================================
 
-let audioContext = null;
+function createAudioSystem() {
+
+    if (audioContext) {
+
+        return;
+
+    }
+
+
+    audioContext =
+        new (
+            window.AudioContext ||
+            window.webkitAudioContext
+        )();
+
+
+    masterGain =
+        audioContext.createGain();
+
+
+    masterGain.connect(
+        audioContext.destination
+    );
+
+
+    updateMasterVolume();
+
+}
 
 
 // =========================================================
@@ -408,20 +497,7 @@ let audioContext = null;
 
 function startAudio() {
 
-    if (!settings.sound) {
-        return;
-    }
-
-
-    if (!audioContext) {
-
-        audioContext =
-            new (
-                window.AudioContext ||
-                window.webkitAudioContext
-            )();
-
-    }
+    createAudioSystem();
 
 
     if (
@@ -433,6 +509,89 @@ function startAudio() {
 
     }
 
+
+    updateMasterVolume();
+
+}
+
+
+// =========================================================
+// MASTER VOLUME
+// =========================================================
+// New volume curve:
+//
+// 0%   = silent
+// 10%  = very quiet
+// 25%  = quiet
+// 50%  = medium
+// 75%  = loud
+// 100% = very loud
+//
+// This gives the slider a much stronger effect.
+// =========================================================
+
+function updateMasterVolume() {
+
+    if (
+        !audioContext ||
+        !masterGain
+    ) {
+
+        return;
+
+    }
+
+
+    if (!settings.sound) {
+
+        masterGain.gain.setTargetAtTime(
+            0,
+            audioContext.currentTime,
+            0.02
+        );
+
+        return;
+
+    }
+
+
+    const percentage =
+        Math.max(
+            0,
+            Math.min(
+                100,
+                settings.volume
+            )
+        );
+
+
+    // Non-linear volume curve.
+    // Makes changes much more noticeable.
+
+    const normalized =
+        percentage / 100;
+
+
+    const curvedVolume =
+        Math.pow(
+            normalized,
+            0.55
+        );
+
+
+    // Maximum master volume.
+    // Increased considerably.
+
+    const finalVolume =
+        curvedVolume * 0.42;
+
+
+    masterGain.gain.setTargetAtTime(
+        finalVolume,
+        audioContext.currentTime,
+        0.02
+    );
+
 }
 
 
@@ -443,33 +602,17 @@ function startAudio() {
 function softTone(
     startFrequency,
     endFrequency,
-    duration,
-    volume
+    duration
 ) {
 
-    if (!settings.sound) {
+    if (
+        !settings.sound ||
+        !audioContext ||
+        !masterGain
+    ) {
+
         return;
-    }
 
-
-    if (!audioContext) {
-        return;
-    }
-
-
-    // Convert 0-100 volume
-    // into a small audio volume.
-
-    const userVolume =
-        settings.volume / 100;
-
-
-    const finalVolume =
-        volume * userVolume;
-
-
-    if (finalVolume <= 0) {
-        return;
     }
 
 
@@ -492,11 +635,16 @@ function softTone(
 
 
     oscillator.frequency.exponentialRampToValueAtTime(
-        endFrequency,
+        Math.max(
+            1,
+            endFrequency
+        ),
         audioContext.currentTime +
         duration
     );
 
+
+    // Individual sound envelope
 
     gain.gain.setValueAtTime(
         0.001,
@@ -505,9 +653,9 @@ function softTone(
 
 
     gain.gain.exponentialRampToValueAtTime(
-        finalVolume,
+        1,
         audioContext.currentTime +
-        0.25
+        0.15
     );
 
 
@@ -520,8 +668,12 @@ function softTone(
 
     oscillator.connect(gain);
 
+
+    // IMPORTANT:
+    // Everything goes through masterGain.
+
     gain.connect(
-        audioContext.destination
+        masterGain
     );
 
 
@@ -545,8 +697,7 @@ function playInhaleSound() {
     softTone(
         220,
         440,
-        2.2,
-        0.035
+        2.2
     );
 
 }
@@ -561,8 +712,7 @@ function playHoldSound() {
     softTone(
         330,
         330,
-        1.8,
-        0.025
+        1.8
     );
 
 }
@@ -577,8 +727,7 @@ function playExhaleSound() {
     softTone(
         440,
         220,
-        2.2,
-        0.035
+        2.2
     );
 
 }
@@ -590,48 +739,90 @@ function playExhaleSound() {
 
 function playCompleteSound() {
 
-    if (!settings.sound) {
-        return;
-    }
+    if (
+        !settings.sound ||
+        !audioContext
+    ) {
 
-
-    if (!audioContext) {
         return;
+
     }
 
 
     softTone(
         392,
         392,
-        0.7,
-        0.035
+        0.7
     );
 
 
-    setTimeout(() => {
+    setTimeout(
+        () => {
 
-        softTone(
-            523,
-            523,
-            0.7,
-            0.035
-        );
+            if (!gameState.paused) {
 
-    }, 250);
+                softTone(
+                    523,
+                    523,
+                    0.7
+                );
+
+            }
+
+        },
+        250
+    );
 
 
-    setTimeout(() => {
+    setTimeout(
+        () => {
 
-        softTone(
-            659,
-            659,
-            1.0,
-            0.035
-        );
+            if (!gameState.paused) {
 
-    }, 500);
+                softTone(
+                    659,
+                    659,
+                    1.0
+                );
+
+            }
+
+        },
+        500
+    );
 
 }
+
+
+// =========================================================
+// GAME STATE
+// =========================================================
+
+const gameState = {
+
+    active: false,
+
+    paused: false,
+
+    phase: null,
+
+    round: 1,
+
+    totalRounds: 1,
+
+    seconds: 1,
+
+    preparationTime: 0,
+
+    phaseDuration: 0,
+
+    phaseElapsed: 0,
+
+    phaseStartTime: 0,
+
+    timerId: null
+
+};
 
 
 // =========================================================
@@ -647,16 +838,16 @@ startButton.addEventListener(
 function startGame() {
 
     const seconds =
-        Number(secondsInput.value);
+        Number(
+            secondsInput.value
+        );
 
 
     const rounds =
-        Number(roundsInput.value);
+        Number(
+            roundsInput.value
+        );
 
-
-    // =====================================================
-    // CHECK VALUES
-    // =====================================================
 
     if (
         !Number.isFinite(seconds) ||
@@ -674,48 +865,53 @@ function startGame() {
     }
 
 
-    // =====================================================
-    // START AUDIO
-    // =====================================================
-
     startAudio();
 
 
-    // =====================================================
-    // HIDE HOME
-    // =====================================================
+    gameState.active =
+        true;
+
+
+    gameState.paused =
+        false;
+
+
+    gameState.round =
+        1;
+
+
+    gameState.totalRounds =
+        rounds;
+
+
+    gameState.seconds =
+        seconds;
+
+
+    gameState.preparationTime =
+        settings.preparationTime;
+
 
     homeScreen.classList.add(
         "hidden"
     );
 
 
-    // =====================================================
-    // SHOW BREATHING SCREEN
-    // =====================================================
+    completeScreen.classList.add(
+        "hidden"
+    );
+
 
     breathingScreen.classList.remove(
         "hidden"
     );
 
 
-    // =====================================================
-    // DISPLAY TOTAL ROUNDS
-    // =====================================================
-
     totalRoundsText.textContent =
         rounds;
 
 
-    // =====================================================
-    // START ROUND 1
-    // =====================================================
-
-    startRound(
-        1,
-        seconds,
-        rounds
-    );
+    startRound();
 
 }
 
@@ -724,33 +920,25 @@ function startGame() {
 // START ROUND
 // =========================================================
 
-function startRound(
-    round,
-    seconds,
-    totalRounds
-) {
+function startRound() {
 
-    // =====================================================
-    // CURRENT ROUND
-    // =====================================================
+    if (!gameState.active) {
+
+        return;
+
+    }
+
 
     currentRoundText.textContent =
-        round;
+        gameState.round;
 
-
-    // =====================================================
-    // RESET CIRCLE
-    // =====================================================
 
     breathingCircle.className = "";
+
 
     breathingCircle.style.transition =
         "transform 0.5s ease";
 
-
-    // =====================================================
-    // GET READY
-    // =====================================================
 
     breathingText.textContent =
         "GET READY";
@@ -760,70 +948,22 @@ function startRound(
         "0";
 
 
-    // =====================================================
-    // PREPARATION TIME
-    // =====================================================
+    if (
+        gameState.preparationTime > 0
+    ) {
 
-    const preparationTime =
-        settings.preparationTime;
-
-
-    if (preparationTime <= 0) {
-
-        startBreathingPhases(
-            seconds,
-            round,
-            totalRounds
+        startPhase(
+            "preparation",
+            gameState.preparationTime
         );
-
-        return;
 
     }
 
+    else {
 
-    // =====================================================
-    // PREPARATION COUNTDOWN
-    // =====================================================
+        startBreathingPhases();
 
-    let preparationCurrent = 1;
-
-
-    timerText.textContent =
-        preparationCurrent;
-
-
-    const preparationTimer =
-        setInterval(() => {
-
-            preparationCurrent++;
-
-
-            if (
-                preparationCurrent >
-                preparationTime
-            ) {
-
-                clearInterval(
-                    preparationTimer
-                );
-
-
-                startBreathingPhases(
-                    seconds,
-                    round,
-                    totalRounds
-                );
-
-            }
-
-            else {
-
-                timerText.textContent =
-                    preparationCurrent;
-
-            }
-
-        }, 1000);
+    }
 
 }
 
@@ -832,303 +972,234 @@ function startRound(
 // START BREATHING PHASES
 // =========================================================
 
-function startBreathingPhases(
-    seconds,
-    round,
-    totalRounds
-) {
+function startBreathingPhases() {
 
-    inhale(
-        seconds,
-        () => {
-
-            hold(
-                seconds,
-                () => {
-
-                    exhale(
-                        seconds,
-                        () => {
-
-                            // =================================================
-                            // MORE ROUNDS?
-                            // =================================================
-
-                            if (
-                                round <
-                                totalRounds
-                            ) {
-
-                                setTimeout(
-                                    () => {
-
-                                        startRound(
-                                            round + 1,
-                                            seconds,
-                                            totalRounds
-                                        );
-
-                                    },
-                                    settings.preparationTime > 0
-                                        ? 2000
-                                        : 0
-                                );
-
-                            }
-
-                            else {
-
-                                showCompleteScreen(
-                                    totalRounds
-                                );
-
-                            }
-
-                        }
-                    );
-
-                }
-            );
-
-        }
+    startPhase(
+        "inhale",
+        gameState.seconds
     );
 
 }
 
 
 // =========================================================
-// INHALE
+// START PHASE
 // =========================================================
 
-function inhale(
-    seconds,
-    next
+function startPhase(
+    phase,
+    duration
 ) {
 
-    breathingText.textContent =
-        "INHALE";
+    clearGameTimer();
 
 
-    // =====================================================
-    // PLAY SOUND
-    // =====================================================
-
-    playInhaleSound();
+    gameState.phase =
+        phase;
 
 
-    // =====================================================
-    // ANIMATION
-    // =====================================================
+    gameState.phaseDuration =
+        duration;
 
-    if (settings.animation) {
 
-        breathingCircle.style.transition =
-            `transform ${seconds}s ease`;
+    gameState.phaseElapsed =
+        0;
 
-        breathingCircle.className =
-            "inhale";
 
-    }
+    gameState.phaseStartTime =
+        performance.now();
 
-    else {
 
-        breathingCircle.style.transition =
-            "none";
+    updatePhaseVisual();
 
-        breathingCircle.className = "";
+
+    if (phase === "inhale") {
+
+        playInhaleSound();
 
     }
 
 
-    // =====================================================
-    // COUNTDOWN
-    // =====================================================
+    if (phase === "hold") {
 
-    countdown(
-        seconds,
-        next
-    );
+        playHoldSound();
+
+    }
+
+
+    if (phase === "exhale") {
+
+        playExhaleSound();
+
+    }
+
+
+    updatePhaseDisplay();
+
+
+    gameState.timerId =
+        setInterval(
+            updateGameTimer,
+            100
+        );
 
 }
 
 
 // =========================================================
-// HOLD
+// VISUAL PHASE
 // =========================================================
 
-function hold(
-    seconds,
-    next
-) {
-
-    breathingText.textContent =
-        "HOLD";
-
-
-    // =====================================================
-    // PLAY SOUND
-    // =====================================================
-
-    playHoldSound();
-
-
-    // =====================================================
-    // ANIMATION
-    // =====================================================
-
-    if (settings.animation) {
-
-        breathingCircle.style.transition =
-            "transform 0.5s ease";
-
-        breathingCircle.className =
-            "hold";
-
-    }
-
-    else {
-
-        breathingCircle.style.transition =
-            "none";
-
-        breathingCircle.className = "";
-
-    }
-
-
-    // =====================================================
-    // COUNTDOWN
-    // =====================================================
-
-    countdown(
-        seconds,
-        next
-    );
-
-}
-
-
-// =========================================================
-// EXHALE
-// =========================================================
-
-function exhale(
-    seconds,
-    next
-) {
-
-    breathingText.textContent =
-        "EXHALE";
-
-
-    // =====================================================
-    // PLAY SOUND
-    // =====================================================
-
-    playExhaleSound();
-
-
-    // =====================================================
-    // ANIMATION
-    // =====================================================
-
-    if (settings.animation) {
-
-        breathingCircle.style.transition =
-            `transform ${seconds}s ease`;
-
-        breathingCircle.className =
-            "exhale";
-
-    }
-
-    else {
-
-        breathingCircle.style.transition =
-            "none";
-
-        breathingCircle.className = "";
-
-    }
-
-
-    // =====================================================
-    // COUNTDOWN
-    // =====================================================
-
-    countdown(
-        seconds,
-        next
-    );
-
-}
-
-
-// =========================================================
-// COUNTDOWN
-// =========================================================
-//
-// Two modes:
-//
-// 1. Start from 1
-//
-//    1 → 2 → 3 → 4
-//
-// 2. Start from last
-//
-//    4 → 3 → 2 → 1
-//
-// =========================================================
-
-function countdown(
-    seconds,
-    next
-) {
-
-    let current;
-
-
-    // =====================================================
-    // START FROM 1
-    // =====================================================
+function updatePhaseVisual() {
 
     if (
-        settings.countdownStart ===
-        "one"
+        gameState.phase ===
+        "preparation"
     ) {
 
-        current = 1;
+        breathingText.textContent =
+            "GET READY";
+
+        breathingCircle.className = "";
+
+        return;
+
+    }
 
 
-        timerText.textContent =
-            current;
+    if (
+        gameState.phase ===
+        "inhale"
+    ) {
+
+        breathingText.textContent =
+            "INHALE";
 
 
-        const timer =
-            setInterval(() => {
+        if (settings.animation) {
 
-                current++;
+            breathingCircle.style.transition =
+                `transform ${gameState.seconds}s ease`;
+
+            breathingCircle.className =
+                "inhale";
+
+        }
+
+        else {
+
+            breathingCircle.style.transition =
+                "none";
+
+            breathingCircle.className =
+                "";
+
+        }
+
+    }
 
 
-                if (
-                    current >
-                    seconds
-                ) {
+    if (
+        gameState.phase ===
+        "hold"
+    ) {
 
-                    clearInterval(timer);
+        breathingText.textContent =
+            "HOLD";
 
-                    next();
 
-                }
+        if (settings.animation) {
 
-                else {
+            breathingCircle.style.transition =
+                "transform 0.5s ease";
 
-                    timerText.textContent =
-                        current;
+            breathingCircle.className =
+                "hold";
 
-                }
+        }
 
-            }, 1000);
+        else {
+
+            breathingCircle.style.transition =
+                "none";
+
+            breathingCircle.className =
+                "";
+
+        }
+
+    }
+
+
+    if (
+        gameState.phase ===
+        "exhale"
+    ) {
+
+        breathingText.textContent =
+            "EXHALE";
+
+
+        if (settings.animation) {
+
+            breathingCircle.style.transition =
+                `transform ${gameState.seconds}s ease`;
+
+            breathingCircle.className =
+                "exhale";
+
+        }
+
+        else {
+
+            breathingCircle.style.transition =
+                "none";
+
+            breathingCircle.className =
+                "";
+
+        }
+
+    }
+
+}
+
+
+// =========================================================
+// UPDATE TIMER
+// =========================================================
+
+function updateGameTimer() {
+
+    if (
+        !gameState.active ||
+        gameState.paused
+    ) {
+
+        return;
+
+    }
+
+
+    gameState.phaseElapsed =
+        performance.now() -
+        gameState.phaseStartTime;
+
+
+    const durationMilliseconds =
+        gameState.phaseDuration *
+        1000;
+
+
+    if (
+        gameState.phaseElapsed >=
+        durationMilliseconds
+    ) {
+
+        clearGameTimer();
+
+
+        finishPhase();
 
 
         return;
@@ -1136,83 +1207,478 @@ function countdown(
     }
 
 
-    // =====================================================
-    // START FROM LAST
-    // =====================================================
-
-    current = seconds;
-
-
-    timerText.textContent =
-        current;
-
-
-    const timer =
-        setInterval(() => {
-
-            current--;
-
-
-            if (
-                current <
-                1
-            ) {
-
-                clearInterval(timer);
-
-                next();
-
-            }
-
-            else {
-
-                timerText.textContent =
-                    current;
-
-            }
-
-        }, 1000);
+    updatePhaseDisplay();
 
 }
 
 
 // =========================================================
-// COMPLETION SCREEN
+// COUNTDOWN DISPLAY
+// =========================================================
+
+function updatePhaseDisplay() {
+
+    const duration =
+        gameState.phaseDuration;
+
+
+    const elapsed =
+        gameState.phaseElapsed /
+        1000;
+
+
+    if (
+        settings.countdownStart ===
+        "last"
+    ) {
+
+        const remaining =
+            Math.max(
+                1,
+                Math.ceil(
+                    duration -
+                    elapsed
+                )
+            );
+
+
+        timerText.textContent =
+            remaining;
+
+    }
+
+    else {
+
+        const current =
+            Math.min(
+                duration,
+                Math.floor(
+                    elapsed
+                ) + 1
+            );
+
+
+        timerText.textContent =
+            current;
+
+    }
+
+}
+
+
+// =========================================================
+// FINISH PHASE
+// =========================================================
+
+function finishPhase() {
+
+    if (!gameState.active) {
+
+        return;
+
+    }
+
+
+    if (
+        gameState.phase ===
+        "preparation"
+    ) {
+
+        startPhase(
+            "inhale",
+            gameState.seconds
+        );
+
+
+        return;
+
+    }
+
+
+    if (
+        gameState.phase ===
+        "inhale"
+    ) {
+
+        startPhase(
+            "hold",
+            gameState.seconds
+        );
+
+
+        return;
+
+    }
+
+
+    if (
+        gameState.phase ===
+        "hold"
+    ) {
+
+        startPhase(
+            "exhale",
+            gameState.seconds
+        );
+
+
+        return;
+
+    }
+
+
+    if (
+        gameState.phase ===
+        "exhale"
+    ) {
+
+        if (
+            gameState.round <
+            gameState.totalRounds
+        ) {
+
+            gameState.round++;
+
+
+            startBetweenRoundPause();
+
+        }
+
+        else {
+
+            showCompleteScreen(
+                gameState.totalRounds
+            );
+
+        }
+
+    }
+
+}
+
+
+// =========================================================
+// BETWEEN ROUND PAUSE
+// =========================================================
+
+function startBetweenRoundPause() {
+
+    clearGameTimer();
+
+
+    gameState.phase =
+        "between-rounds";
+
+
+    gameState.phaseDuration =
+        2;
+
+
+    gameState.phaseElapsed =
+        0;
+
+
+    gameState.phaseStartTime =
+        performance.now();
+
+
+    breathingText.textContent =
+        "GET READY";
+
+
+    timerText.textContent =
+        "0";
+
+
+    breathingCircle.className = "";
+
+
+    gameState.timerId =
+        setInterval(
+            updateBetweenRoundTimer,
+            100
+        );
+
+}
+
+
+// =========================================================
+// BETWEEN ROUND TIMER
+// =========================================================
+
+function updateBetweenRoundTimer() {
+
+    if (
+        !gameState.active ||
+        gameState.paused
+    ) {
+
+        return;
+
+    }
+
+
+    const elapsed =
+        performance.now() -
+        gameState.phaseStartTime;
+
+
+    if (
+        elapsed >=
+        2000
+    ) {
+
+        clearGameTimer();
+
+
+        startRound();
+
+    }
+
+}
+
+
+// =========================================================
+// CLEAR TIMER
+// =========================================================
+
+function clearGameTimer() {
+
+    if (
+        gameState.timerId !== null
+    ) {
+
+        clearInterval(
+            gameState.timerId
+        );
+
+
+        gameState.timerId =
+            null;
+
+    }
+
+}
+
+
+// =========================================================
+// PAGE VISIBILITY
+// =========================================================
+// FIXES PHONE BACKGROUND PROBLEM
+// =========================================================
+
+document.addEventListener(
+    "visibilitychange",
+    () => {
+
+        if (
+            document.visibilityState ===
+            "hidden"
+        ) {
+
+            pauseGame();
+
+        }
+
+        else {
+
+            resumeGame();
+
+        }
+
+    }
+);
+
+
+// =========================================================
+// PAUSE GAME
+// =========================================================
+
+function pauseGame() {
+
+    if (
+        !gameState.active ||
+        gameState.paused
+    ) {
+
+        return;
+
+    }
+
+
+    if (
+        gameState.timerId !== null &&
+        gameState.phaseStartTime
+    ) {
+
+        gameState.phaseElapsed =
+            performance.now() -
+            gameState.phaseStartTime;
+
+    }
+
+
+    clearGameTimer();
+
+
+    gameState.paused =
+        true;
+
+
+    breathingCircle.style.transition =
+        "none";
+
+
+    if (
+        audioContext &&
+        audioContext.state ===
+        "running"
+    ) {
+
+        audioContext.suspend();
+
+    }
+
+}
+
+
+// =========================================================
+// RESUME GAME
+// =========================================================
+
+function resumeGame() {
+
+    if (
+        !gameState.active ||
+        !gameState.paused
+    ) {
+
+        return;
+
+    }
+
+
+    gameState.paused =
+        false;
+
+
+    if (
+        audioContext &&
+        audioContext.state ===
+        "suspended"
+    ) {
+
+        audioContext.resume();
+
+    }
+
+
+    updateMasterVolume();
+
+
+    if (
+        gameState.phase ===
+        "between-rounds"
+    ) {
+
+        if (
+            gameState.phaseElapsed >=
+            2000
+        ) {
+
+            startRound();
+
+            return;
+
+        }
+
+
+        gameState.phaseStartTime =
+            performance.now() -
+            gameState.phaseElapsed;
+
+
+        gameState.timerId =
+            setInterval(
+                updateBetweenRoundTimer,
+                100
+            );
+
+
+        return;
+
+    }
+
+
+    const durationMilliseconds =
+        gameState.phaseDuration *
+        1000;
+
+
+    if (
+        gameState.phaseElapsed >=
+        durationMilliseconds
+    ) {
+
+        finishPhase();
+
+        return;
+
+    }
+
+
+    gameState.phaseStartTime =
+        performance.now() -
+        gameState.phaseElapsed;
+
+
+    updatePhaseVisual();
+
+
+    updatePhaseDisplay();
+
+
+    gameState.timerId =
+        setInterval(
+            updateGameTimer,
+            100
+        );
+
+}
+
+
+// =========================================================
+// COMPLETION
 // =========================================================
 
 function showCompleteScreen(
     totalRounds
 ) {
 
-    // =====================================================
-    // HIDE BREATHING
-    // =====================================================
+    gameState.active =
+        false;
+
+
+    gameState.paused =
+        false;
+
+
+    clearGameTimer();
+
 
     breathingScreen.classList.add(
         "hidden"
     );
 
 
-    // =====================================================
-    // SHOW COMPLETION
-    // =====================================================
-
     completeScreen.classList.remove(
         "hidden"
     );
 
 
-    // =====================================================
-    // DISPLAY ROUNDS
-    // =====================================================
-
     completedRoundsText.textContent =
         totalRounds;
 
-
-    // =====================================================
-    // PLAY CELEBRATION SOUND
-    // =====================================================
 
     playCompleteSound();
 
@@ -1220,34 +1686,33 @@ function showCompleteScreen(
 
 
 // =========================================================
-// RESTART GAME
+// RESTART
 // =========================================================
 
 restartButton.addEventListener(
     "click",
     () => {
 
-        // =================================================
-        // HIDE COMPLETION
-        // =================================================
+        clearGameTimer();
+
+
+        gameState.active =
+            false;
+
+
+        gameState.paused =
+            false;
+
 
         completeScreen.classList.add(
             "hidden"
         );
 
 
-        // =================================================
-        // SHOW HOME
-        // =================================================
-
         homeScreen.classList.remove(
             "hidden"
         );
 
-
-        // =================================================
-        // RESET TEXT
-        // =================================================
 
         breathingText.textContent =
             "GET READY";
@@ -1257,11 +1722,8 @@ restartButton.addEventListener(
             "0";
 
 
-        // =================================================
-        // RESET CIRCLE
-        // =================================================
-
         breathingCircle.className = "";
+
 
         breathingCircle.style.transition =
             "transform 0.5s ease";
@@ -1271,30 +1733,31 @@ restartButton.addEventListener(
 
 
 // =========================================================
-// CLOSE SETTINGS WITH ESCAPE KEY
-// =========================================================
-
-document.addEventListener(
-    "keydown",
-    (event) => {
-
-        if (
-            event.key === "Escape" &&
-            !settingsPanel.classList.contains(
-                "hidden"
-            )
-        ) {
-
-            closeSettings();
-
-        }
-
-    }
-);
-
-
-// =========================================================
-// INITIALIZE SETTINGS
+// INITIALIZE
 // =========================================================
 
 loadSettings();
+
+
+// =========================================================
+// DEFAULT INPUT VALUES
+// =========================================================
+
+if (
+    Number(secondsInput.value) < 1
+) {
+
+    secondsInput.value =
+        0;
+
+}
+
+
+if (
+    Number(roundsInput.value) < 1
+) {
+
+    roundsInput.value =
+        0;
+
+}
